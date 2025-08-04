@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPSalud</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: "Inter", sans-serif;
+            background-color: #f0f4f8;
+            color: #334155;
+        }
+        .container {
+            max-width: 960px;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.75rem; /* rounded-xl */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem; /* p-6 */
+        }
+        .btn {
+            padding: 0.75rem 1.5rem; /* px-4 py-2 */
+            border-radius: 0.5rem; /* rounded-lg */
+            font-weight: 600; /* font-semibold */
+            transition: background-color 0.2s ease-in-out;
+        }
+        .btn-primary {
+            background-color: #4f46e5; /* indigo-600 */
+            color: #ffffff;
+        }
+        .btn-primary:hover {
+            background-color: #4338ca; /* indigo-700 */
+        }
+        .btn-secondary {
+            background-color: #e2e8f0; /* slate-200 */
+            color: #334155; /* slate-700 */
+        }
+        .btn-secondary:hover {
+            background-color: #cbd5e1; /* slate-300 */
+        }
+        .btn-danger {
+            background-color: #ef4444; /* red-500 */
+            color: #ffffff;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626; /* red-600 */
+        }
+        .input-field {
+            padding: 0.5rem 1rem; /* px-3 py-2 */
+            border-radius: 0.5rem; /* rounded-lg */
+            border: 1px solid #cbd5e1; /* border-slate-300 */
+            width: 100%;
+            background-color: #ffffff;
+            color: #334155;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #4f46e5; /* indigo-600 */
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2); /* ring-indigo-500 */
+        }
+        .microphone-btn {
+            background-color: #ef4444; /* red-500 */
+            color: #ffffff;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: background-color 0.2s ease-in-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .microphone-btn:hover {
+            background-color: #dc2626; /* red-600 */
+        }
+        .microphone-btn.active {
+            background-color: #10b981; /* emerald-500 */
+        }
+        .microphone-btn.active:hover {
+            background-color: #059669; /* emerald-600 */
+        }
+        .alert-message {
+            background-color: #fef3c7; /* amber-100 */
+            color: #92400e; /* amber-800 */
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3; /* Light grey */
+            border-top: 4px solid #4f46e5; /* Blue */
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div class="container mx-auto space-y-8">
+        <!-- User ID Display -->
+        <div class="text-sm text-gray-600 text-center">
+            Tu ID de Usuario (para compartir): <span id="userIdDisplay" class="font-mono text-gray-800 break-all">Cargando...</span>
+        </div>
+
+        <h1 class="text-4xl font-extrabold text-center text-gray-900 mb-8">Mi Salud Personal</h1>
+
+        <!-- Alertas de Cambio de Posición -->
+        <div class="card">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+                <i class="fas fa-bell"></i> Alertas de Posición
+            </h2>
+            <p class="text-gray-600 mb-4">Recibe recordatorios con sonido para cambiar de posición y evitar la fatiga.</p>
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <label for="alertInterval" class="text-gray-700 whitespace-nowrap">Cada</label>
+                    <input type="number" id="alertInterval" value="30" min="1" class="input-field w-20">
+                    <span class="text-gray-700 whitespace-nowrap">minutos</span>
+                </div>
+                <div class="flex gap-4 w-full sm:w-auto">
+                    <button id="startAlertsBtn" class="btn btn-primary w-full sm:w-auto">
+                        <i class="fas fa-play"></i> Iniciar Alertas
+                    </button>
+                    <button id="stopAlertsBtn" class="btn btn-secondary w-full sm:w-auto">
+                        <i class="fas fa-stop"></i> Detener Alertas
+                    </button>
+                </div>
+            </div>
+            <div id="countdownTimer" class="text-2xl font-bold text-center text-indigo-700 mt-4 hidden">
+                Próxima alerta en: --:--
+            </div>
+            <div id="alertSoundMessage" class="alert-message mt-4 hidden">
+                Haz clic en "Iniciar Alertas" para habilitar las alertas de sonido.
+            </div>
+        </div>
+
+        <!-- Registro de Ejercicios -->
+        <div class="card">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+                <i class="fas fa-dumbbell"></i> Registrar Ejercicio
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Select Activity -->
+                <div>
+                    <label for="activitySelect" class="block text-gray-700 text-sm font-bold mb-2">Seleccionar Actividad:</label>
+                    <select id="activitySelect" class="input-field mb-4">
+                        <option value="">Cargando actividades...</option>
+                    </select>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="newActivityName" placeholder="Nueva actividad (ej: Yoga)" class="input-field flex-grow mb-2 sm:mb-0">
+                        <button id="addActivityBtn" class="btn btn-secondary whitespace-nowrap">
+                            <i class="fas fa-plus"></i> Añadir Actividad
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Duration Input -->
+                <div>
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Duración:</label>
+                    <div class="flex items-center gap-2 mb-4">
+                        <input type="number" id="hoursInput" value="0" min="0" class="input-field w-1/3" placeholder="Horas">
+                        <span class="text-gray-700">h</span>
+                        <input type="number" id="minutesInput" value="0" min="0" max="59" class="input-field w-1/3" placeholder="Minutos">
+                        <span class="text-gray-700">m</span>
+                        <input type="number" id="secondsInput" value="0" min="0" max="59" class="input-field w-1/3" placeholder="Segundos">
+                        <span class="text-gray-700">s</span>
+                    </div>
+
+                    <!-- Log Button and Voice Input -->
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <button id="logExerciseBtn" class="btn btn-primary flex-grow">
+                            <i class="fas fa-calendar-check"></i> Registrar
+                        </button>
+                        <button id="speechRecognitionBtn" class="microphone-btn flex-grow">
+                            <i class="fas fa-microphone"></i> Hablar para Registrar
+                        </button>
+                    </div>
+                    <div id="speechStatus" class="text-sm text-gray-600 mt-2 text-center"></div>
+                </div>
+            </div>
+            <div id="logMessage" class="alert-message mt-4 hidden"></div>
+        </div>
+
+        <!-- Historial de Ejercicios -->
+        <div class="card">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+                <i class="fas fa-history"></i> Historial de Ejercicios
+            </h2>
+            <div id="exerciseHistoryList" class="space-y-3">
+                <p class="text-gray-500 text-center">Cargando historial...</p>
+                <!-- Exercise logs will be loaded here -->
+            </div>
+            <div id="noHistoryMessage" class="text-gray-500 text-center hidden mt-4">
+                Aún no has registrado ningún ejercicio. ¡Empieza ahora!
+            </div>
+        </div>
+
+        <!-- Seguimiento de Visitas Médicas -->
+        <div class="card">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+                <i class="fas fa-user-md"></i> Seguimiento de Visitas Médicas
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label for="visitDate" class="block text-gray-700 text-sm font-bold mb-2">Fecha de Visita:</label>
+                    <input type="date" id="visitDate" class="input-field">
+                </div>
+                <div>
+                    <label for="doctorName" class="block text-gray-700 text-sm font-bold mb-2">Doctor/a:</label>
+                    <input type="text" id="doctorName" placeholder="Nombre del doctor/a" class="input-field">
+                </div>
+                <div>
+                    <label for="specialty" class="block text-gray-700 text-sm font-bold mb-2">Especialidad:</label>
+                    <input type="text" id="specialty" placeholder="Ej: Traumatología" class="input-field">
+                </div>
+            </div>
+            <div class="mt-4">
+                <label for="visitNotes" class="block text-gray-700 text-sm font-bold mb-2">Notas (opcional):</label>
+                <textarea id="visitNotes" rows="3" class="input-field resize-y" placeholder="Cualquier nota adicional sobre la visita..."></textarea>
+            </div>
+            <div class="flex gap-4 mt-4">
+                <button id="addOrUpdateVisitBtn" class="btn btn-primary flex-grow">
+                    <i class="fas fa-plus-circle"></i> Añadir Visita Médica
+                </button>
+                <button id="cancelEditVisitBtn" class="btn btn-secondary hidden">
+                    <i class="fas fa-times-circle"></i> Cancelar Edición
+                </button>
+            </div>
+
+
+            <h3 class="text-xl font-semibold mt-8 mb-4 text-gray-800">Historial de Visitas</h3>
+            <div id="medicalVisitHistoryList" class="space-y-3">
+                <p class="text-gray-500 text-center">Cargando historial de visitas...</p>
+            </div>
+            <div id="noMedicalVisitsMessage" class="text-gray-500 text-center hidden mt-4">
+                Aún no has registrado ninguna visita médica.
+            </div>
+             <div id="visitMessage" class="alert-message mt-4 hidden"></div>
+        </div>
+
+        <!-- Registro de Incidencias Diarias -->
+        <div class="card">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
+                <i class="fas fa-exclamation-triangle"></i> Registro de Incidencias Diarias
+            </h2>
+            <div>
+                <label for="incidentDate" class="block text-gray-700 text-sm font-bold mb-2">Fecha de Incidencia:</label>
+                <input type="date" id="incidentDate" class="input-field">
+            </div>
+            <div class="mt-4">
+                <label for="incidentDescription" class="block text-gray-700 text-sm font-bold mb-2">Descripción de la Incidencia:</label>
+                <textarea id="incidentDescription" rows="3" class="input-field resize-y" placeholder="Describe lo acontecido (ej: Crisis lumbar por mala postura)"></textarea>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 mt-4">
+                <div>
+                    <label for="incidentDuration" class="block text-gray-700 text-sm font-bold mb-2">Duración (minutos):</label>
+                    <input type="number" id="incidentDuration" min="0" class="input-field" placeholder="Ej: 60">
+                </div>
+                <div>
+                    <label for="incidentIntensity" class="block text-gray-700 text-sm font-bold mb-2">Intensidad (1-10):</label>
+                    <input type="number" id="incidentIntensity" min="1" max="10" class="input-field" placeholder="Ej: 7">
+                </div>
+            </div>
+            <button id="addIncidentBtn" class="btn btn-primary mt-4 w-full">
+                <i class="fas fa-exclamation-circle"></i> Registrar Incidencia
+            </button>
+
+            <h3 class="text-xl font-semibold mt-8 mb-4 text-gray-800">Historial de Incidencias</h3>
+            <div id="dailyIncidentHistoryList" class="space-y-3">
+                <p class="text-gray-500 text-center">Cargando historial de incidencias...</p>
+            </div>
+            <div id="noDailyIncidentsMessage" class="text-gray-500 text-center hidden mt-4">
+                Aún no has registrado ninguna incidencia diaria.
+            </div>
+            <div id="incidentMessage" class="alert-message mt-4 hidden"></div>
+        </div>
+
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import {
+          getFirestore,
+          doc,
+          getDoc,
+          collection,
+          query,
+          orderBy,
+          onSnapshot,
+          addDoc,
+          serverTimestamp,
+          updateDoc,
+          deleteDoc
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+      
+        // === CONFIGURA AQUÍ TU FIREBASE (reemplaza con tus valores) ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyAxRrAP1C32CuDDCgdSyX9q2kIoxF39rqo",
+            authDomain: "ppsalud-4b21a.firebaseapp.com",
+            projectId: "ppsalud-4b21a",
+            storageBucket: "ppsalud-4b21a.firebasestorage.app",
+            messagingSenderId: "153635619444",
+            appId: "1:153635619444:web:5fadb0d143e4489721c721",
+            measurementId: "G-3FN1236TWN"
+            };
+        // ===============================================================
+      
+        let app, db, auth;
+        let userId = 'anonymous';
+        let isAuthReady = false;
+        let isFirebaseInitialized = false;
+      
+        const userIdDisplay = document.getElementById('userIdDisplay');
+      
+        // Inicializa Firebase y auth
+        function initializeFirebase() {
+          try {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            isFirebaseInitialized = true;
+          } catch (e) {
+            console.error("Inicialización de Firebase fallida:", e);
+            userIdDisplay.textContent = 'Error al cargar ID';
+            showMessage('logMessage', 'Firebase no se pudo inicializar. Revisa la configuración.', 'error', 10000);
+            return;
+          }
+      
+          onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+              // No hay usuario: autentica anónimamente
+              try {
+                await signInAnonymously(auth);
+              } catch (e) {
+                console.error("Error autenticando anonimamente:", e);
+                userId = `guest-${crypto.randomUUID()}`; // Fallback
+                userIdDisplay.textContent = userId;
+                isAuthReady = true;
+                loadAllData();
+                return;
+              }
+            }
+            // Ya autenticado (anónimo)
+            userId = auth.currentUser ? auth.currentUser.uid : userId;
+            userIdDisplay.textContent = userId;
+            isAuthReady = true;
+            loadAllData();
+          });
+        }
+      
+        // Carga todo lo necesario después de auth
+        function loadAllData() {
+          loadActivities();
+          loadExerciseHistory();
+          loadMedicalVisitHistory();
+          loadDailyIncidentHistory();
+        }
+      
+        // Colecciones bajo: users/{userId}/{collectionName}
+        const getUserCollectionRef = (collectionName) => {
+          if (!isFirebaseInitialized || !isAuthReady || !userId) return null;
+          return collection(db, 'users', userId, collectionName);
+        };
+
+        // --- Utility Functions ---
+        function showMessage(elementId, message, type = 'success', duration = 3000) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = message;
+                element.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800', 'bg-amber-100', 'text-amber-800');
+                if (type === 'error') {
+                    element.classList.add('bg-red-100', 'text-red-800');
+                } else if (type === 'success') {
+                    element.classList.add('bg-green-100', 'text-green-800');
+                } else { // info or warning
+                    element.classList.add('bg-amber-100', 'text-amber-800');
+                }
+                setTimeout(() => {
+                    element.classList.add('hidden');
+                }, duration);
+            }
+        }
+
+        function formatDuration(seconds) {
+            if (seconds === 0) return '0s';
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            let parts = [];
+            if (h > 0) parts.push(`${h}h`);
+            if (m > 0) parts.push(`${m}m`);
+            if (s > 0 || (h === 0 && m === 0)) parts.push(`${s}s`); // Ensure '0s' for 0 duration or if only seconds are 0
+            return parts.join(' ');
+        }
+
+        // --- Activity Management (Existing) ---
+        const activitySelect = document.getElementById('activitySelect');
+        const newActivityNameInput = document.getElementById('newActivityName');
+        const addActivityBtn = document.getElementById('addActivityBtn');
+
+        let allActivities = []; // Store activities in memory
+
+        async function loadActivities() {
+            if (!isAuthReady || !isFirebaseInitialized) {
+                 console.warn('loadActivities: Firebase not ready or not initialized.');
+                 activitySelect.innerHTML = '<option value="">Sin conexión a la base de datos.</option>';
+                 return; // Wait for auth to be ready
+            }
+            const activitiesColRef = getUserCollectionRef('activities');
+            if (!activitiesColRef) return;
+
+            // Use onSnapshot for real-time updates
+            onSnapshot(activitiesColRef, (snapshot) => {
+                allActivities = [];
+                snapshot.forEach(doc => {
+                    allActivities.push({ id: doc.id, ...doc.data() });
+                });
+                renderActivities();
+            }, (error) => {
+                console.error("Error loading activities:", error);
+                showMessage('logMessage', 'Error al cargar actividades.', 'error');
+            });
+        }
+
+        function renderActivities() {
+            activitySelect.innerHTML = '';
+            if (allActivities.length === 0) {
+                activitySelect.innerHTML = '<option value="">No hay actividades, añade una.</option>';
+            } else {
+                activitySelect.innerHTML = '<option value="">-- Selecciona una actividad --</option>';
+                allActivities.forEach(activity => {
+                    const option = document.createElement('option');
+                    option.value = activity.name;
+                    option.textContent = activity.name;
+                    activitySelect.appendChild(option);
+                });
+            }
+            activitySelect.selectedIndex = 0; // Reset to default
+        }
+
+        addActivityBtn.addEventListener('click', async () => {
+            if (!isFirebaseInitialized) {
+                showMessage('logMessage', 'No se puede añadir actividades sin conexión a la base de datos.', 'error');
+                return;
+            }
+            const name = newActivityNameInput.value.trim();
+            if (name === '') {
+                showMessage('logMessage', 'Por favor, introduce un nombre para la actividad.', 'warning');
+                return;
+            }
+
+            // Check if activity already exists (case-insensitive)
+            if (allActivities.some(activity => activity.name.toLowerCase() === name.toLowerCase())) {
+                showMessage('logMessage', `La actividad "${name}" ya existe.`, 'warning');
+                newActivityNameInput.value = ''; // Clear input
+                return;
+            }
+
+            const activitiesColRef = getUserCollectionRef('activities');
+            if (!activitiesColRef) {
+                showMessage('logMessage', 'No se pudo añadir la actividad. Error de autenticación o base de datos.', 'error');
+                return;
+            }
+
+            try {
+                await addDoc(activitiesColRef, { name: name, createdAt: serverTimestamp() });
+                newActivityNameInput.value = '';
+                showMessage('logMessage', `Actividad "${name}" añadida con éxito.`, 'success');
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                showMessage('logMessage', 'Error al añadir la actividad.', 'error');
+            }
+        });
+
+        // --- Exercise Logging (Existing) ---
+        const hoursInput = document.getElementById('hoursInput');
+        const minutesInput = document.getElementById('minutesInput');
+        const secondsInput = document.getElementById('secondsInput');
+        const logExerciseBtn = document.getElementById('logExerciseBtn');
+        const logMessage = document.getElementById('logMessage');
+
+        logExerciseBtn.addEventListener('click', async () => {
+            if (!isFirebaseInitialized) {
+                showMessage('logMessage', 'No se puede registrar ejercicios sin conexión a la base de datos.', 'error');
+                return;
+            }
+
+            const selectedActivity = activitySelect.value;
+            const newActivityText = newActivityNameInput.value.trim();
+            let activityToLog = selectedActivity;
+
+            if (selectedActivity === '' && newActivityText === '') {
+                showMessage('logMessage', 'Por favor, selecciona una actividad o añade una nueva.', 'warning');
+                return;
+            }
+
+            if (selectedActivity === '' && newActivityText !== '') {
+                // User entered new activity in text field, but didn't click "Add Activity"
+                // Check if it already exists in the selectable list (case-insensitive)
+                const existingActivity = allActivities.find(act => act.name.toLowerCase() === newActivityText.toLowerCase());
+
+                if (!existingActivity) {
+                    // Automatically add the new activity if it doesn't exist
+                    const activitiesColRef = getUserCollectionRef('activities');
+                    if (activitiesColRef) {
+                        try {
+                            await addDoc(activitiesColRef, { name: newActivityText, createdAt: serverTimestamp() });
+                            showMessage('logMessage', `Actividad "${newActivityText}" añadida automáticamente.`, 'success');
+                            activityToLog = newActivityText;
+                            newActivityNameInput.value = ''; // Clear the input after auto-adding
+                        } catch (e) {
+                            console.error("Error auto-adding activity: ", e);
+                            showMessage('logMessage', 'Error al añadir la nueva actividad automáticamente.', 'error');
+                            return; // Stop if auto-add fails
+                        }
+                    } else {
+                        showMessage('logMessage', 'Error de autenticación al intentar añadir actividad.', 'error');
+                        return;
+                    }
+                } else {
+                    activityToLog = existingActivity.name;
+                    newActivityNameInput.value = ''; // Clear the input if it matched an existing activity
+                }
+            } else if (selectedActivity !== '' && newActivityText !== '') {
+                showMessage('logMessage', 'Por favor, selecciona una actividad O añade una nueva, no ambas.', 'warning');
+                return;
+            }
+
+            const hours = parseInt(hoursInput.value) || 0;
+            const minutes = parseInt(minutesInput.value) || 0;
+            const seconds = parseInt(secondsInput.value) || 0;
+
+            const totalSeconds = hours * 3600 + minutes * 60 + seconds;
+
+            if (totalSeconds === 0) {
+                showMessage('logMessage', 'La duración no puede ser cero.', 'warning');
+                return;
+            }
+
+            const logsColRef = getUserCollectionRef('logs');
+            if (!logsColRef) {
+                showMessage('logMessage', 'No se pudo registrar el ejercicio. Error de autenticación o base de datos.', 'error');
+                return;
+            }
+
+            try {
+                await addDoc(logsColRef, {
+                    activityName: activityToLog,
+                    durationSeconds: totalSeconds,
+                    timestamp: serverTimestamp(),
+                    userId: userId // Store userId for potential future multi-user features
+                });
+                showMessage('logMessage', `"${activityToLog}" registrado por ${formatDuration(totalSeconds)}.`, 'success');
+                // Reset inputs
+                activitySelect.selectedIndex = 0;
+                hoursInput.value = 0;
+                minutesInput.value = 0;
+                secondsInput.value = 0;
+            } catch (e) {
+                console.error("Error adding exercise log: ", e);
+                showMessage('logMessage', 'Error al registrar el ejercicio.', 'error');
+            }
+        });
+
+        // --- Exercise History Display (Existing) ---
+        const exerciseHistoryList = document.getElementById('exerciseHistoryList');
+        const noHistoryMessage = document.getElementById('noHistoryMessage');
+
+        async function loadExerciseHistory() {
+            if (!isAuthReady || !isFirebaseInitialized) {
+                console.warn('loadExerciseHistory: Firebase not ready or not initialized.');
+                exerciseHistoryList.innerHTML = '<p class="text-gray-500 text-center">Sin conexión a la base de datos. No se puede cargar el historial.</p>';
+                noHistoryMessage.classList.add('hidden'); // Hide "No hay historial" if no connection
+                return; // Wait for auth to be ready
+            }
+            const logsColRef = getUserCollectionRef('logs');
+            if (!logsColRef) return;
+
+            const q = query(logsColRef, orderBy('timestamp', 'desc'));
+
+            onSnapshot(q, (snapshot) => {
+                exerciseHistoryList.innerHTML = ''; // Clear existing list
+                if (snapshot.empty) {
+                    noHistoryMessage.classList.remove('hidden');
+                } else {
+                    noHistoryMessage.classList.add('hidden');
+                    snapshot.forEach(doc => {
+                        const log = doc.data();
+                        const logId = doc.id;
+                        const date = log.timestamp ? new Date(log.timestamp.toDate()).toLocaleString() : 'Fecha desconocida';
+                        const duration = formatDuration(log.durationSeconds);
+
+                        const logItem = document.createElement('div');
+                        logItem.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg shadow-sm';
+                        logItem.innerHTML = `
+                            <div>
+                                <p class="text-gray-800 font-medium">${log.activityName}</p>
+                                <p class="text-gray-600 text-sm">Duración: ${duration}</p>
+                                <p class="text-gray-500 text-xs">${date}</p>
+                            </div>
+                            <button class="text-red-500 hover:text-red-700 delete-log-btn" data-id="${logId}">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        `;
+                        exerciseHistoryList.appendChild(logItem);
+                    });
+
+                    // Add event listeners for delete buttons
+                    document.querySelectorAll('.delete-log-btn').forEach(button => {
+                        button.addEventListener('click', async (event) => {
+                            const idToDelete = event.currentTarget.dataset.id;
+                            showMessage('logMessage', 'Eliminando registro...', 'info');
+                            const logsColRef = getUserCollectionRef('logs');
+                             if (logsColRef) {
+                                try {
+                                    const logDocRef = doc(logsColRef, idToDelete);
+                                    await deleteDoc(logDocRef);
+                                    showMessage('logMessage', 'Registro eliminado.', 'success');
+                                } catch (e) {
+                                    console.error("Error removing document: ", e);
+                                    showMessage('logMessage', 'Error al eliminar el registro.', 'error');
+                                }
+                             } else {
+                                showMessage('logMessage', 'No se puede eliminar el registro sin conexión a la base de datos.', 'error');
+                             }
+                        });
+                    });
+                }
+            }, (error) => {
+                console.error("Error loading exercise history:", error);
+                showMessage('logMessage', 'Error al cargar el historial.', 'error');
+            });
+        }
+
+
+        // --- Position Change Alerts with Sound and Countdown (Existing) ---
+        const startAlertsBtn = document.getElementById('startAlertsBtn');
+        const stopAlertsBtn = document.getElementById('stopAlertsBtn');
+        const alertIntervalInput = document.getElementById('alertInterval');
+        const alertSoundMessage = document.getElementById('alertSoundMessage');
+        const countdownTimerDisplay = document.getElementById('countdownTimer');
+
+        let alertIntervalId;
+        let countdownIntervalId;
+        let audioContext;
+        let oscillator;
+        let gainNode;
+
+        let timeRemaining; // Seconds remaining until next alert
+
+        // Function to create and play a pleasant sound
+        function playAlertSound() {
+            try {
+                if (!audioContext) {
+                    // Try to create AudioContext on first sound attempt (user gesture)
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+
+                // If AudioContext is suspended (common due to autoplay policies), resume it.
+                if (audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+
+                // Create an oscillator (sine wave for a clean tone)
+                oscillator = audioContext.createOscillator();
+                oscillator.type = 'sine'; // Can be 'sine', 'square', 'sawtooth', 'triangle'
+                oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5 note (pleasant tone)
+
+                // Create a gain node for volume control and to create a fade in/out
+                gainNode = audioContext.createGain();
+                gainNode.gain.setValueAtTime(0, audioContext.currentTime); // Start at 0 volume
+
+                // Connect oscillator -> gain -> destination (speakers)
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.start(audioContext.currentTime);
+
+                // Play the sound in an intermittent pattern for ~2 seconds
+                let delay = 0;
+                const beepDuration = 0.2; // Duration of each beep
+                const beepPause = 0.3; // Pause between beeps
+                const totalBeeps = 3; // Number of beeps in the ~2 second period
+
+                for (let i = 0; i < totalBeeps; i++) {
+                    // Fade in
+                    gainNode.gain.linearRampToValueAtTime(0.5, audioContext.currentTime + delay + 0.05);
+                    // Fade out
+                    gainNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + delay + beepDuration);
+                    delay += (beepDuration + beepPause);
+                }
+
+                // Stop the oscillator after the last beep + a little grace period
+                oscillator.stop(audioContext.currentTime + delay + 0.1);
+            } catch (e) {
+                console.error("Error al reproducir el sonido de alerta:", e);
+                showMessage('alertSoundMessage', 'Error: No se pudo reproducir el sonido de alerta. Puede que tu navegador no lo soporte o que el audio esté bloqueado.', 'error', 5000);
+            }
+        }
+
+        function updateCountdown() {
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+            countdownTimerDisplay.textContent = `Próxima alerta en: ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            timeRemaining--;
+
+            if (timeRemaining < 0) {
+                // Reset for next cycle, play sound
+                const intervalMinutes = parseInt(alertIntervalInput.value);
+                timeRemaining = intervalMinutes * 60 - 1; // Reset to full interval - 1 for immediate decrement
+                playAlertSound();
+            }
+        }
+
+        startAlertsBtn.addEventListener('click', () => {
+            const intervalMinutes = parseInt(alertIntervalInput.value);
+            if (isNaN(intervalMinutes) || intervalMinutes <= 0) {
+                showMessage('logMessage', 'Por favor, introduce un intervalo válido para las alertas.', 'warning');
+                return;
+            }
+
+            // Clear any existing intervals first
+            if (alertIntervalId) {
+                clearInterval(alertIntervalId);
+            }
+            if (countdownIntervalId) {
+                clearInterval(countdownIntervalId);
+            }
+
+            // Initialize countdown
+            timeRemaining = intervalMinutes * 60; // Start with full interval
+            countdownTimerDisplay.classList.remove('hidden');
+            updateCountdown(); // Call once immediately to show initial time
+
+            // Set up main alert interval (will trigger playAlertSound via countdown)
+            // No longer directly calling playAlertSound here, it's handled by updateCountdown
+            // We set the interval for the countdown, and when it hits 0, it calls playAlertSound
+            countdownIntervalId = setInterval(updateCountdown, 1000);
+
+            showMessage('logMessage', `Alertas de sonido iniciadas cada ${intervalMinutes} minutos.`, 'success');
+            alertSoundMessage.classList.add('hidden'); // Hide instruction message
+
+            // Play a short sound immediately on click to "unlock" audio context
+            // This is a common browser requirement for Web Audio API
+            playAlertSound();
+        });
+
+        stopAlertsBtn.addEventListener('click', () => {
+            if (alertIntervalId) {
+                clearInterval(alertIntervalId);
+                alertIntervalId = null;
+            }
+            if (countdownIntervalId) {
+                clearInterval(countdownIntervalId);
+                countdownIntervalId = null;
+            }
+            countdownTimerDisplay.classList.add('hidden');
+            countdownTimerDisplay.textContent = 'Próxima alerta en: --:--'; // Reset display
+
+            // Ensure audio context is closed/stopped to release resources
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            showMessage('logMessage', 'Alertas de posición detenidas.', 'success');
+            console.log('Alertas detenidas.');
+            alertSoundMessage.classList.remove('hidden'); // Show instruction message again
+        });
+
+
+        // --- Speech Recognition (Existing) ---
+        const speechRecognitionBtn = document.getElementById('speechRecognitionBtn');
+        const speechStatus = document.getElementById('speechStatus');
+        let recognition;
+        let isListening = false;
+
+        if ('webkitSpeechRecognition' in window) {
+            recognition = new webkitSpeechRecognition();
+            recognition.continuous = false; // Only get one result per recognition session
+            recognition.lang = 'es-ES'; // Set language to Spanish
+            recognition.interimResults = false; // Only final results
+
+            recognition.onstart = () => {
+                isListening = true;
+                speechStatus.textContent = 'Escuchando... Di la actividad y la duración (ej: "Caminar 30 minutos")';
+                speechRecognitionBtn.classList.add('active');
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                speechStatus.textContent = `Has dicho: "${transcript}"`;
+                parseVoiceCommand(transcript);
+            };
+
+            recognition.onerror = (event) => {
+                console.error('Speech recognition error:', event.error);
+                speechStatus.textContent = `Error en el reconocimiento de voz: ${event.error}`;
+                speechRecognitionBtn.classList.remove('active');
+                isListening = false;
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                if (!speechStatus.textContent.includes("Has dicho:")) { // Don't overwrite successful parse message
+                    speechStatus.textContent = 'Pulsa el micrófono para hablar.';
+                }
+                speechRecognitionBtn.classList.remove('active');
+            };
+
+            speechRecognitionBtn.addEventListener('click', () => {
+                if (!isListening) {
+                    recognition.start();
+                } else {
+                    recognition.stop();
+                }
+            });
+        } else {
+            speechRecognitionBtn.disabled = true;
+            speechRecognitionBtn.textContent = 'Voz no soportada';
+            speechStatus.textContent = 'Tu navegador no soporta el reconocimiento de voz.';
+        }
+
+        function parseVoiceCommand(command) {
+            command = command.toLowerCase();
+            let activity = '';
+            let durationSeconds = 0;
+
+            // Simple regex to extract common duration patterns
+            const durationRegex = /(\d+)\s*(horas?|h|minutos?|m|segundos?|s)/g;
+            let match;
+            let durationParts = [];
+
+            while ((match = durationRegex.exec(command)) !== null) {
+                const value = parseInt(match[1]);
+                const unit = match[2];
+                if (!isNaN(value)) {
+                    durationParts.push({ value, unit });
+                }
+            }
+
+            // Calculate total seconds
+            durationParts.forEach(part => {
+                if (part.unit.startsWith('hora') || part.unit === 'h') {
+                    durationSeconds += part.value * 3600;
+                } else if (part.unit.startsWith('minuto') || part.unit === 'm') {
+                    durationSeconds += part.value * 60;
+                } else if (part.unit.startsWith('segundo') || part.unit === 's') {
+                    durationSeconds += part.value;
+                }
+            });
+
+            // Extract activity name by removing duration parts
+            let activityCandidate = command.replace(durationRegex, '').trim();
+
+            // Clean up common prepositions/words from activity name
+            activityCandidate = activityCandidate
+                .replace(/durante\s*|\s*por\s*|\s*de\s*|\s*del\s*|\s*la\s*|\s*el\s*/g, ' ')
+                .trim();
+
+            // Simple heuristic: find the best matching activity from the existing list
+            let bestMatchActivity = '';
+            let highestMatchScore = 0;
+
+            // Check if activityCandidate is exactly an existing activity name
+            const exactMatch = allActivities.find(act => act.name.toLowerCase() === activityCandidate);
+            if (exactMatch) {
+                bestMatchActivity = exactMatch.name;
+            } else {
+                // Fuzzy matching for existing activities
+                allActivities.forEach(act => {
+                    const actLower = act.name.toLowerCase();
+                    const wordsInActivity = actLower.split(/\s+/);
+                    const wordsInCandidate = activityCandidate.split(/\s+/);
+                    let score = 0;
+
+                    // Check for common words
+                    wordsInCandidate.forEach(candWord => {
+                        if (wordsInActivity.includes(candWord)) {
+                            score += 2; // Stronger match for full words
+                        } else if (actLower.includes(candWord)) {
+                            score += 1; // Partial match
+                        }
+                    });
+
+                    // Check if candidate contains activity name
+                    if (activityCandidate.includes(actLower)) {
+                        score += 3; // Even stronger if activity is a substring
+                    }
+
+                    // Prioritize longer matches or more common words
+                    if (score > highestMatchScore) {
+                        highestMatchScore = score;
+                        bestMatchActivity = act.name;
+                    }
+                });
+            }
+
+
+            // If no clear activity, use the cleaned command as a new activity
+            activity = bestMatchActivity || (activityCandidate.length > 0 ? activityCandidate : 'Actividad Desconocida');
+
+
+            // Set values in inputs
+            activitySelect.value = activity;
+            if (activitySelect.value !== activity) { // If the activity wasn't in the dropdown
+                newActivityNameInput.value = activity;
+                activitySelect.value = ""; // Ensure dropdown is not confusingly selected
+            } else {
+                newActivityNameInput.value = "";
+            }
+
+            hoursInput.value = Math.floor(durationSeconds / 3600);
+            minutesInput.value = Math.floor((durationSeconds % 3600) / 60);
+            secondsInput.value = durationSeconds % 60;
+
+            if (durationSeconds > 0) {
+                 showMessage('speechStatus', `Listo para registrar: "${activity}" por ${formatDuration(durationSeconds)}. Pulsa "Registrar".`, 'info', 5000);
+            } else {
+                showMessage('speechStatus', `Listo para registrar: "${activity}". Define la duración manualmente o vuelve a intentarlo.`, 'info', 5000);
+            }
+        }
+
+        // --- Medical Visits Tracking (New Section) ---
+        const visitDateInput = document.getElementById('visitDate');
+        const doctorNameInput = document.getElementById('doctorName');
+        const specialtyInput = document.getElementById('specialty');
+        const visitNotesInput = document.getElementById('visitNotes');
+        const addOrUpdateVisitBtn = document.getElementById('addOrUpdateVisitBtn'); // Renamed
+        const cancelEditVisitBtn = document.getElementById('cancelEditVisitBtn'); // New
+        const medicalVisitHistoryList = document.getElementById('medicalVisitHistoryList');
+        const noMedicalVisitsMessage = document.getElementById('noMedicalVisitsMessage');
+        const visitMessage = document.getElementById('visitMessage');
+
+        let currentEditingVisitId = null; // To store the ID of the visit being edited
+
+        // Function to reset the medical visit form
+        function resetMedicalVisitForm() {
+            visitDateInput.value = '';
+            doctorNameInput.value = '';
+            specialtyInput.value = '';
+            visitNotesInput.value = '';
+            currentEditingVisitId = null;
+            addOrUpdateVisitBtn.innerHTML = '<i class="fas fa-plus-circle"></i> Añadir Visita Médica';
+            cancelEditVisitBtn.classList.add('hidden');
+        }
+
+        addOrUpdateVisitBtn.addEventListener('click', async () => {
+            if (!isFirebaseInitialized) {
+                showMessage('visitMessage', 'No se puede añadir/actualizar visitas sin conexión a la base de datos.', 'error');
+                return;
+            }
+
+            const visitDate = visitDateInput.value;
+            const doctorName = doctorNameInput.value.trim();
+            const specialty = specialtyInput.value.trim();
+            const visitNotes = visitNotesInput.value.trim();
+
+            if (!visitDate || !doctorName || !specialty) {
+                showMessage('visitMessage', 'Por favor, rellena al menos la fecha, doctor/a y especialidad.', 'warning');
+                return;
+            }
+
+            const medicalVisitsColRef = getUserCollectionRef('medicalVisits');
+            if (!medicalVisitsColRef) {
+                showMessage('visitMessage', 'No se pudo procesar la visita médica. Error de autenticación o base de datos.', 'error');
+                return;
+            }
+
+            try {
+                if (currentEditingVisitId) {
+                    // Update existing document
+                    const visitDocRef = doc(medicalVisitsColRef, currentEditingVisitId);
+                    await updateDoc(visitDocRef, {
+                        visitDate: visitDate,
+                        doctorName: doctorName,
+                        specialty: specialty,
+                        notes: visitNotes,
+                        // timestamp is not updated on purpose if we want to preserve original creation time
+                    });
+                    showMessage('visitMessage', `Visita con ${doctorName} actualizada con éxito.`, 'success');
+                } else {
+                    // Add new document
+                    await addDoc(medicalVisitsColRef, {
+                        visitDate: visitDate,
+                        doctorName: doctorName,
+                        specialty: specialty,
+                        notes: visitNotes,
+                        timestamp: serverTimestamp(), // Record creation time
+                        userId: userId
+                    });
+                    showMessage('visitMessage', `Visita con ${doctorName} (${specialty}) registrada.`, 'success');
+                }
+                resetMedicalVisitForm(); // Clear and reset form after add/update
+            } catch (e) {
+                console.error("Error processing medical visit: ", e);
+                showMessage('visitMessage', 'Error al guardar la visita médica.', 'error');
+            }
+        });
+
+        cancelEditVisitBtn.addEventListener('click', resetMedicalVisitForm);
+
+
+        async function loadMedicalVisitHistory() {
+            if (!isAuthReady || !isFirebaseInitialized) {
+                console.warn('loadMedicalVisitHistory: Firebase not ready or not initialized.');
+                medicalVisitHistoryList.innerHTML = '<p class="text-gray-500 text-center">Sin conexión a la base de datos. No se puede cargar el historial de visitas.</p>';
+                noMedicalVisitsMessage.classList.add('hidden');
+                return;
+            }
+            const medicalVisitsColRef = getUserCollectionRef('medicalVisits');
+            if (!medicalVisitsColRef) return;
+
+            const q = query(medicalVisitsColRef, orderBy('timestamp', 'desc'));
+
+            onSnapshot(q, (snapshot) => {
+                medicalVisitHistoryList.innerHTML = '';
+                if (snapshot.empty) {
+                    noMedicalVisitsMessage.classList.remove('hidden');
+                } else {
+                    noMedicalVisitsMessage.classList.add('hidden');
+                    snapshot.forEach(doc => {
+                        const visit = doc.data();
+                        const visitId = doc.id;
+                        const date = visit.timestamp ? new Date(visit.timestamp.toDate()).toLocaleDateString() : 'Fecha desconocida';
+
+                        const visitItem = document.createElement('div');
+                        visitItem.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg shadow-sm';
+                        visitItem.innerHTML = `
+                            <div>
+                                <p class="text-gray-800 font-medium">Dr/a. ${visit.doctorName} (${visit.specialty})</p>
+                                <p class="text-gray-600 text-sm">Fecha: ${date} (Cita: ${visit.visitDate})</p>
+                                <p class="text-gray-500 text-xs">${visit.notes || 'Sin notas.'}</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button class="text-blue-500 hover:text-blue-700 edit-visit-btn" data-id="${visitId}">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="text-red-500 hover:text-red-700 delete-visit-btn" data-id="${visitId}">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        `;
+                        medicalVisitHistoryList.appendChild(visitItem);
+                    });
+
+                    // Add event listeners for edit buttons
+                    document.querySelectorAll('.edit-visit-btn').forEach(button => {
+                        button.addEventListener('click', async (event) => {
+                            const idToEdit = event.currentTarget.dataset.id;
+                            const medicalVisitsColRef = getUserCollectionRef('medicalVisits');
+                            if (medicalVisitsColRef) {
+                                try {
+                                    const visitDocRef = doc(medicalVisitsColRef, idToEdit);
+                                    // Make sure getDoc is imported
+                                    const docSnap = await getDoc(visitDocRef); 
+                                    if (docSnap.exists()) {
+                                        const data = docSnap.data();
+                                        visitDateInput.value = data.visitDate;
+                                        doctorNameInput.value = data.doctorName;
+                                        specialtyInput.value = data.specialty;
+                                        visitNotesInput.value = data.notes || '';
+                                        currentEditingVisitId = idToEdit; // Set the ID for editing
+                                        addOrUpdateVisitBtn.innerHTML = '<i class="fas fa-save"></i> Actualizar Visita Médica';
+                                        cancelEditVisitBtn.classList.remove('hidden');
+                                        showMessage('visitMessage', 'Editando visita. Modifica los campos y pulsa "Actualizar".', 'info');
+                                    } else {
+                                        showMessage('visitMessage', 'El documento a editar no existe.', 'error');
+                                    }
+                                } catch (e) {
+                                    console.error("Error fetching document for edit: ", e);
+                                    showMessage('visitMessage', 'Error al cargar la visita para editar.', 'error');
+                                }
+                            } else {
+                                showMessage('visitMessage', 'No se puede editar sin conexión a la base de datos.', 'error');
+                            }
+                        });
+                    });
+
+                    // Add event listeners for delete buttons
+                    document.querySelectorAll('.delete-visit-btn').forEach(button => {
+                        button.addEventListener('click', async (event) => {
+                            const idToDelete = event.currentTarget.dataset.id;
+                            showMessage('visitMessage', 'Eliminando visita...', 'info');
+                            const medicalVisitsColRef = getUserCollectionRef('medicalVisits');
+                            if (medicalVisitsColRef) {
+                                try {
+                                    const visitDocRef = doc(medicalVisitsColRef, idToDelete);
+                                    await deleteDoc(visitDocRef);
+                                    showMessage('visitMessage', 'Visita eliminada.', 'success');
+                                } catch (e) {
+                                    console.error("Error removing visit: ", e);
+                                    showMessage('visitMessage', 'Error al eliminar la visita.', 'error');
+                                }
+                            } else {
+                                showMessage('visitMessage', 'No se puede eliminar la visita sin conexión a la base de datos.', 'error');
+                            }
+                        });
+                    });
+                }
+            }, (error) => {
+                console.error("Error loading medical visit history:", error);
+                showMessage('visitMessage', 'Error al cargar el historial de visitas.', 'error');
+            });
+        }
+
+        // --- Daily Incidents Tracking (New Section) ---
+        const incidentDateInput = document.getElementById('incidentDate');
+        const incidentDescriptionInput = document.getElementById('incidentDescription');
+        const incidentDurationInput = document.getElementById('incidentDuration');
+        const incidentIntensityInput = document.getElementById('incidentIntensity');
+        const addIncidentBtn = document.getElementById('addIncidentBtn');
+        const dailyIncidentHistoryList = document.getElementById('dailyIncidentHistoryList');
+        const noDailyIncidentsMessage = document.getElementById('noDailyIncidentsMessage');
+        const incidentMessage = document.getElementById('incidentMessage');
+
+        addIncidentBtn.addEventListener('click', async () => {
+            if (!isFirebaseInitialized) {
+                showMessage('incidentMessage', 'No se puede añadir incidencias sin conexión a la base de datos.', 'error');
+                return;
+            }
+
+            const incidentDate = incidentDateInput.value;
+            const description = incidentDescriptionInput.value.trim();
+            const duration = parseInt(incidentDurationInput.value) || 0;
+            const intensity = parseInt(incidentIntensityInput.value) || 0;
+
+            if (!incidentDate || !description || duration === 0 || intensity === 0) {
+                showMessage('incidentMessage', 'Por favor, rellena la fecha, descripción, duración e intensidad.', 'warning');
+                return;
+            }
+            if (intensity < 1 || intensity > 10) {
+                showMessage('incidentMessage', 'La intensidad debe ser un número entre 1 y 10.', 'warning');
+                return;
+            }
+
+            const dailyIncidentsColRef = getUserCollectionRef('dailyIncidents');
+            if (!dailyIncidentsColRef) {
+                showMessage('incidentMessage', 'No se pudo registrar la incidencia. Error de autenticación o base de datos.', 'error');
+                return;
+            }
+
+            try {
+                await addDoc(dailyIncidentsColRef, {
+                    incidentDate: incidentDate,
+                    description: description,
+                    durationMinutes: duration,
+                    intensity: intensity,
+                    timestamp: serverTimestamp(), // Record creation time
+                    userId: userId
+                });
+                showMessage('incidentMessage', `Incidencia registrada: "${description}" (Intensidad: ${intensity}/10).`, 'success');
+                // Reset inputs
+                incidentDateInput.value = '';
+                incidentDescriptionInput.value = '';
+                incidentDurationInput.value = '';
+                incidentIntensityInput.value = '';
+            } catch (e) {
+                console.error("Error adding daily incident: ", e);
+                showMessage('incidentMessage', 'Error al registrar la incidencia.', 'error');
+            }
+        });
+
+        async function loadDailyIncidentHistory() {
+            if (!isAuthReady || !isFirebaseInitialized) {
+                console.warn('loadDailyIncidentHistory: Firebase not ready or not initialized.');
+                dailyIncidentHistoryList.innerHTML = '<p class="text-gray-500 text-center">Sin conexión a la base de datos. No se puede cargar el historial de incidencias.</p>';
+                noDailyIncidentsMessage.classList.add('hidden');
+                return;
+            }
+            const dailyIncidentsColRef = getUserCollectionRef('dailyIncidents');
+            if (!dailyIncidentsColRef) return;
+
+            const q = query(dailyIncidentsColRef, orderBy('timestamp', 'desc'));
+
+            onSnapshot(q, (snapshot) => {
+                dailyIncidentHistoryList.innerHTML = '';
+                if (snapshot.empty) {
+                    noDailyIncidentsMessage.classList.remove('hidden');
+                } else {
+                    noDailyIncidentsMessage.classList.add('hidden');
+                    snapshot.forEach(doc => {
+                        const incident = doc.data();
+                        const incidentId = doc.id;
+                        const date = incident.timestamp ? new Date(incident.timestamp.toDate()).toLocaleDateString() : 'Fecha desconocida';
+
+                        const incidentItem = document.createElement('div');
+                        incidentItem.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg shadow-sm';
+                        incidentItem.innerHTML = `
+                            <div>
+                                <p class="text-gray-800 font-medium">${incident.description}</p>
+                                <p class="text-gray-600 text-sm">Fecha: ${date} (Duración: ${incident.durationMinutes}m, Intensidad: ${incident.intensity}/10)</p>
+                            </div>
+                            <button class="text-red-500 hover:text-red-700 delete-incident-btn" data-id="${incidentId}">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        `;
+                        dailyIncidentHistoryList.appendChild(incidentItem);
+                    });
+
+                    document.querySelectorAll('.delete-incident-btn').forEach(button => {
+                        button.addEventListener('click', async (event) => {
+                            const idToDelete = event.currentTarget.dataset.id;
+                            showMessage('incidentMessage', 'Eliminando incidencia...', 'info');
+                            const dailyIncidentsColRef = getUserCollectionRef('dailyIncidents');
+                            if (dailyIncidentsColRef) {
+                                try {
+                                    const incidentDocRef = doc(dailyIncidentsColRef, idToDelete);
+                                    await deleteDoc(incidentDocRef);
+                                    showMessage('incidentMessage', 'Incidencia eliminada.', 'success');
+                                } catch (e) {
+                                    console.error("Error removing incident: ", e);
+                                    showMessage('incidentMessage', 'Error al eliminar la incidencia.', 'error');
+                                }
+                            } else {
+                                showMessage('incidentMessage', 'No se puede eliminar la incidencia sin conexión a la base de datos.', 'error');
+                            }
+                        });
+                    });
+                }
+            }, (error) => {
+                console.error("Error loading daily incident history:", error);
+                showMessage('incidentMessage', 'Error al cargar el historial de incidencias.', 'error');
+            });
+        }
+
+
+        // --- Initialize on Window Load ---
+        window.onload = function() {
+            initializeFirebase();
+        };
+    </script>
+</body>
+</html>
