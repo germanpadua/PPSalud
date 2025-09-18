@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>PPSalud</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"/>
   <style>
     body { font-family: "Inter", sans-serif; background-color: #f0f4f8; color: #334155; }
@@ -36,6 +38,26 @@
 
     <h1 class="text-4xl font-extrabold text-center text-gray-900 mb-8">Mi Salud Personal</h1>
 
+    <!-- Exportar / Importar -->
+    <div class="card">
+      <h2 class="text-2xl font-semibold mb-4 flex items-center gap-2">
+        <i class="fas fa-file-export"></i> Copias de seguridad (Exportar / Importar)
+      </h2>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div class="space-x-2">
+          <button id="btnExportCSV"  class="btn btn-secondary"><i class="fas fa-file-csv"></i> Exportar CSV</button>
+          <button id="btnExportXLSX" class="btn btn-secondary"><i class="fas fa-file-excel"></i> Exportar XLSX</button>
+          <button id="btnExportJSON" class="btn btn-secondary"><i class="fas fa-code"></i> Exportar JSON</button>
+        </div>
+        <div class="flex flex-col gap-2">
+          <label class="text-sm text-gray-600">Importar (JSON, CSV o XLSX):</label>
+          <input id="fileInput" type="file" accept=".json,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+          <div class="text-xs text-gray-500">Formato recomendado para copia completa: JSON.</div>
+        </div>
+      </div>
+      <div id="backupMessage" class="alert-message mt-4 hidden"></div>
+    </div>
+    
     <!-- Alertas de Posición -->
     <div class="card">
       <h2 class="text-2xl font-semibold mb-4 flex items-center gap-2">
@@ -228,7 +250,8 @@
       addDoc,
       serverTimestamp,
       updateDoc,
-      deleteDoc
+      deleteDoc,
+      getDocs
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1112,6 +1135,249 @@
         showMessage('incidentMessage', 'Error al cargar el historial de incidencias.', 'error');
       });
     }
+
+    // ---------- Helpers export/import (único bloque consolidado) ----------
+    const backupMsg = (msg, type='success', ms=4000) => {
+      const el = document.getElementById('backupMessage');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden','bg-red-100','text-red-800','bg-green-100','text-green-800','bg-amber-100','text-amber-800');
+      if (type==='error') el.classList.add('bg-red-100','text-red-800');
+      else if (type==='success') el.classList.add('bg-green-100','text-green-800');
+      else el.classList.add('bg-amber-100','text-amber-800');
+      setTimeout(()=>el.classList.add('hidden'), ms);
+    };
+
+    const downloadBlob = (blob, filename) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+      URL.revokeObjectURL(url); a.remove();
+    };
+
+    const toCSV = (rows) => {
+      if (!rows || rows.length===0) return '';
+      const headers = Array.from(rows.reduce((s,r)=>{Object.keys(r).forEach(k=>s.add(k)); return s;}, new Set()));
+      const esc = v => {
+        const s = (v??'').toString();
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s;
+      };
+      const lines = [headers.join(','), ...rows.map(r=>headers.map(h=>esc(r[h])).join(','))];
+      return lines.join('\n');
+    };
+
+    // Lee todas las subcolecciones del usuario actual
+    async function collectAllData() {
+      const names = ['activities','logs','medicalVisits','dailyIncidents'];
+      const out = {};
+      for (const n of names) {
+        const ref = getUserCollectionRef(n);
+        if (!ref) { out[n]=[]; continue; }
+        const qs = await getDocs(ref);
+        out[n] = qs.docs.map(d => ({ id: d.id, ...d.data() }));
+      }
+      return out;
+    }
+
+    // Normaliza campos para hojas/tipos
+    function normalizeForSheets(all) {
+      return {
+        activities: all.activities.map(a => ({
+          id: a.id,
+          name: a.name ?? '',
+          createdAt: a.createdAt?.toDate?.().toISOString?.() ?? ''
+        })),
+        logs: all.logs.map(l => ({
+          id: l.id,
+          activityName: l.activityName ?? '',
+          durationSeconds: l.durationSeconds ?? 0,
+          exerciseDate: l.exerciseDate ?? '',
+          timestamp: l.timestamp?.toDate?.().toISOString?.() ?? '',
+          userId: l.userId ?? ''
+        })),
+        medicalVisits: all.medicalVisits.map(v => ({
+          id: v.id,
+          visitDate: v.visitDate ?? '',
+          doctorName: v.doctorName ?? '',
+          specialty: v.specialty ?? '',
+          notes: v.notes ?? '',
+          timestamp: v.timestamp?.toDate?.().toISOString?.() ?? '',
+          userId: v.userId ?? ''
+        })),
+        dailyIncidents: all.dailyIncidents.map(i => ({
+          id: i.id,
+          incidentDate: i.incidentDate ?? '',
+          description: i.description ?? '',
+          durationMinutes: i.durationMinutes ?? 0,
+          intensity: i.intensity ?? 0,
+          timestamp: i.timestamp?.toDate?.().toISOString?.() ?? '',
+          userId: i.userId ?? ''
+        }))
+      };
+    }
+
+    // EXPORT CSV (un archivo por colección)
+    document.getElementById('btnExportCSV').addEventListener('click', async () => {
+      try {
+        const all = normalizeForSheets(await collectAllData());
+        const today = new Date().toISOString().slice(0,10);
+        for (const [name, rows] of Object.entries(all)) {
+          const csv = rows.length ? toCSV(rows) : '';
+          downloadBlob(new Blob([csv], {type:'text/csv;charset=utf-8'}), `${name}_${today}.csv`);
+        }
+        backupMsg('CSV exportado (1 fichero por colección).');
+      } catch (e) {
+        console.error(e); backupMsg('Error exportando CSV.', 'error');
+      }
+    });
+
+    // EXPORT XLSX (todas las colecciones en un solo libro)
+    document.getElementById('btnExportXLSX').addEventListener('click', async () => {
+      try {
+        const all = normalizeForSheets(await collectAllData());
+        const wb = XLSX.utils.book_new();
+        for (const [name, rows] of Object.entries(all)) {
+          const ws = XLSX.utils.json_to_sheet(rows, { defval: '' });
+          XLSX.utils.book_append_sheet(wb, ws, name.slice(0,31)); // 31 chars máx en nombre de hoja
+        }
+        const fname = `ppsalud_export_${new Date().toISOString().slice(0,10)}.xlsx`;
+        XLSX.writeFile(wb, fname);
+        backupMsg('XLSX exportado.');
+      } catch (e) {
+        console.error(e); backupMsg('Error exportando XLSX.', 'error');
+      }
+    });
+
+    // EXPORT JSON (copia completa reimportable)
+    document.getElementById('btnExportJSON').addEventListener('click', async () => {
+      try {
+        const all = await collectAllData();
+        const blob = new Blob([JSON.stringify(all, null, 2)], {type:'application/json'});
+        downloadBlob(blob, `ppsalud_backup_${new Date().toISOString().slice(0,10)}.json`);
+        backupMsg('JSON exportado (copia completa).');
+      } catch (e) {
+        console.error(e); backupMsg('Error exportando JSON.', 'error');
+      }
+    });
+
+    // --------- Importación ---------
+    const fileInput = document.getElementById('fileInput');
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      try {
+        if (name.endsWith('.json')) {
+          await importJSON(file);
+        } else if (name.endsWith('.csv')) {
+          await importCSV(file); // por defecto a logs (o autodetecta por nombre)
+        } else {
+          await importXLSX(file);
+        }
+        backupMsg('Importación completada.');
+      } catch (err) {
+        console.error(err); backupMsg('Error durante la importación.', 'error', 6000);
+      } finally {
+        fileInput.value = '';
+      }
+    });
+
+    async function importJSON(file) {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      await writeCollections(data);
+    }
+
+    async function importCSV(file) {
+      const text = await file.text();
+      const rows = parseCSV(text);
+      const target = /activities/.test(file.name.toLowerCase()) ? 'activities'
+                  : /medical/.test(file.name.toLowerCase()) ? 'medicalVisits'
+                  : /incident/.test(file.name.toLowerCase()) ? 'dailyIncidents'
+                  : 'logs';
+      await writeCollections({ [target]: rows });
+    }
+
+    async function importXLSX(file) {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const data = {};
+      wb.SheetNames.forEach(sheet => {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '' });
+        const key = sheet.toLowerCase().includes('activ') ? 'activities'
+                  : sheet.toLowerCase().includes('visit') ? 'medicalVisits'
+                  : sheet.toLowerCase().includes('incident') ? 'dailyIncidents'
+                  : 'logs';
+        data[key] = (data[key] || []).concat(rows);
+      });
+      await writeCollections(data);
+    }
+
+    function parseCSV(csv) {
+      const [headerLine, ...lines] = csv.split(/\r?\n/).filter(Boolean);
+      const headers = headerLine.split(',').map(h => h.trim());
+      return lines.map(line => {
+        const cells = [];
+        let cur = '', inQ = false;
+        for (let i=0; i<line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' ) {
+            if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+            else inQ = !inQ;
+          } else if (ch === ',' && !inQ) {
+            cells.push(cur); cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cells.push(cur);
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = cells[idx] ?? '');
+        return obj;
+      });
+    }
+
+    async function writeCollections(partial) {
+      const mapDef = {
+        activities: (r)=>({ name: r.name ?? r.activity ?? r.title ?? '', createdAt: serverTimestamp() }),
+        logs: (r)=>({
+          activityName: r.activityName ?? r.activity ?? r.name ?? '',
+          durationSeconds: Number(r.durationSeconds ?? r.seconds ?? r.duration ?? 0) || 0,
+          exerciseDate: r.exerciseDate ?? r.date ?? '',
+          timestamp: serverTimestamp(),
+          userId
+        }),
+        medicalVisits: (r)=>({
+          visitDate: r.visitDate ?? r.date ?? '',
+          doctorName: r.doctorName ?? r.doctor ?? '',
+          specialty: r.specialty ?? r.speciality ?? '',
+          notes: r.notes ?? r.note ?? '',
+          timestamp: serverTimestamp(),
+          userId
+        }),
+        dailyIncidents: (r)=>({
+          incidentDate: r.incidentDate ?? r.date ?? '',
+          description: r.description ?? r.desc ?? '',
+          durationMinutes: Number(r.durationMinutes ?? r.duration ?? r.minutes ?? 0) || 0,
+          intensity: Number(r.intensity ?? r.level ?? 0) || 0,
+          timestamp: serverTimestamp(),
+          userId
+        })
+      };
+
+      for (const [coll, rows] of Object.entries(partial)) {
+        if (!rows || rows.length===0) continue;
+        const ref = getUserCollectionRef(coll);
+        if (!ref) { backupMsg(`No hay conexión para ${coll}.`, 'error'); continue; }
+        for (const r of rows) {
+          const docData = mapDef[coll] ? mapDef[coll](r) : null;
+          if (!docData) continue;
+          await addDoc(ref, docData);
+        }
+      }
+    }
+
+    
 
     // Inicializar
     window.onload = function() {
